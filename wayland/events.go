@@ -71,3 +71,19 @@ var IWlOutput = &Interface{
 		5: WaylandOutputDescription{},
 	},
 }
+
+var IZxdgOutputManagerV1 = &Interface{
+	Name:   "zxdg_output_manager_v1",
+	Events: map[uint16]Event{},
+}
+
+var IZxdgOutputV1 = &Interface{
+	Name: "zxdg_output_v1",
+	Events: map[uint16]Event{
+		0: ZxdgOutputV1LogicalPosition{},
+		1: ZxdgOutputV1LogicalSize{},
+		2: ZxdgOutputV1Done{},
+		3: ZxdgOutputV1Name{},
+		4: ZxdgOutputV1Description{},
+	},
+}

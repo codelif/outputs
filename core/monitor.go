@@ -35,9 +35,18 @@ type Monitor struct {
 	Name        string
 	Description string
 	X, Y        int
-	Width       int
-	Height      int
-	Refresh     int // in mHz
-	Scale       float64
-	IsPrimary   bool
+
+	// Width/Height represent the output mode size in physical pixels.
+	Width  int
+	Height int
+
+	// ScaledWidth/ScaledHeight represent the output size in compositor logical
+	// coordinates, normalized to match the unrotated orientation (Transform).
+	ScaledWidth  int
+	ScaledHeight int
+
+	Refresh   int // in mHz
+	Scale     float64
+	Transform int
+	IsPrimary bool
 }

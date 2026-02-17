@@ -40,6 +40,7 @@ import (
 	"net"
 	"os"
 	"reflect"
+	"strconv"
 )
 
 const WaylandDisplayID uint32 = 1
@@ -54,6 +55,23 @@ type Conn struct {
 }
 
 func WaylandDial() (*Conn, error) {
+	if waylandSocket := os.Getenv("WAYLAND_SOCKET"); waylandSocket != "" {
+		fd, err := strconv.Atoi(waylandSocket)
+		if err != nil {
+			return nil, fmt.Errorf("Dial: invalid WAYLAND_SOCKET=%q: %v", waylandSocket, err)
+		}
+		f := os.NewFile(uintptr(fd), "wayland-socket")
+		if f == nil {
+			return nil, fmt.Errorf("Dial: invalid WAYLAND_SOCKET=%q", waylandSocket)
+		}
+		conn, err := net.FileConn(f)
+		_ = f.Close()
+		if err != nil {
+			return nil, fmt.Errorf("Dial: error using WAYLAND_SOCKET=%q: %v", waylandSocket, err)
+		}
+		return NewConn(conn), nil
+	}
+
 	runtimeDir := os.Getenv("XDG_RUNTIME_DIR")
 	if runtimeDir == "" {
 		return nil, fmt.Errorf("Dial: XDG_RUNTIME_DIR not set")
@@ -128,7 +146,7 @@ func (c *Conn) DecodeRaw(ev RawEvent) (Event, error) {
 	}
 
 	v := reflect.New(t).Elem()
-	rawType := reflect.TypeOf(RawEvent{})
+	rawType := reflect.TypeFor[RawEvent]()
 
 	for i := 0; i < t.NumField(); i++ {
 		sf := t.Field(i)
@@ -249,6 +267,21 @@ func (c *Conn) PollEvent() (Event, error) {
 func (c *Conn) SendNewID(objectId uint32, opcode uint16, iface *Interface, args ...any) (uint32, error) {
 	id := c.allocID()
 	args = append(args, id)
+	c.RegisterObject(id, iface)
+	if _, err := c.Write(PackMessage(objectId, opcode, args...)); err != nil {
+		c.UnregisterObject(id)
+		c.releaseID(id)
+		return 0, fmt.Errorf("Write: error writing to socket: %v", err)
+	}
+	return id, nil
+}
+
+// SendNewIDFront allocates and sends a new object id as the first argument.
+// This is needed for requests like zxdg_output_manager_v1.get_xdg_output where
+// the new_id argument comes before other arguments.
+func (c *Conn) SendNewIDFront(objectId uint32, opcode uint16, iface *Interface, args ...any) (uint32, error) {
+	id := c.allocID()
+	args = append([]any{uint32(id)}, args...)
 	c.RegisterObject(id, iface)
 	if _, err := c.Write(PackMessage(objectId, opcode, args...)); err != nil {
 		c.UnregisterObject(id)

@@ -120,3 +120,33 @@ type WaylandOutputDescription struct {
 
 	RawEvent
 }
+
+type ZxdgOutputV1LogicalPosition struct {
+	X int32
+	Y int32
+
+	RawEvent
+}
+
+type ZxdgOutputV1LogicalSize struct {
+	Width  int32
+	Height int32
+
+	RawEvent
+}
+
+type ZxdgOutputV1Done struct {
+	RawEvent
+}
+
+type ZxdgOutputV1Name struct {
+	Name string
+
+	RawEvent
+}
+
+type ZxdgOutputV1Description struct {
+	Description string
+
+	RawEvent
+}
