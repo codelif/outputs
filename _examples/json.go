@@ -28,20 +28,72 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+//go:build ignore
+
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 
 	"github.com/codelif/outputs"
 )
 
+type Vec2 struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+type MonitorJson struct {
+	ID          uint    `json:"id"`
+	Name        string  `json:"name"`
+	Description string  `json:"description"`
+	Position    Vec2    `json:"position"`
+	Resolution  Vec2    `json:"resolution"`
+	Scaled      Vec2    `json:"scaled_resolution"`
+	Refresh     int     `json:"refresh_rate"`
+	Scale       float64 `json:"scale"`
+	Transform   int     `json:"transform"`
+	IsPrimary   bool    `json:is_primary`
+}
+
 func main() {
 	monitors, err := outputs.GetMonitors()
 	if err != nil {
 		log.Fatalln(err)
 	}
+	out := []MonitorJson{}
 
-	fmt.Printf("%+v\n", monitors)
+	for _, mon := range monitors {
+		m := MonitorJson{
+			ID:          mon.DisplayID,
+			Name:        mon.Name,
+			Description: mon.Description,
+			Position: Vec2{
+				X: mon.X,
+				Y: mon.Y,
+			},
+			Resolution: Vec2{
+				X: mon.Width,
+				Y: mon.Height,
+			},
+			Scaled: Vec2{
+				X: mon.ScaledWidth,
+				Y: mon.ScaledHeight,
+			},
+
+			Refresh:   mon.Refresh,
+			Transform: mon.Transform,
+			IsPrimary: mon.IsPrimary,
+		}
+
+		out = append(out, m)
+	}
+
+	b, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		log.Fatalln(err)
+	}
+	fmt.Println(string(b))
 }

@@ -41,7 +41,7 @@ type Monitor struct {
 	Height int
 
 	// ScaledWidth/ScaledHeight represent the output size in compositor logical
-	// coordinates, normalized to match the unrotated orientation (Transform).
+	// coordinates
 	ScaledWidth  int
 	ScaledHeight int
 
