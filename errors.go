@@ -28,20 +28,19 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-package main
+package outputs
 
-import (
-	"fmt"
-	"log"
+import "errors"
 
-	"github.com/codelif/outputs/wayland"
+var (
+	// ErrNoBackend is returned when no supported display server is detected.
+	ErrNoBackend = errors.New("outputs: no supported backend detected")
+
+	// ErrX11NotImplemented is returned when X11 is detected but the X11 backend
+	// isn't implemented yet.
+	ErrX11NotImplemented = errors.New("outputs: X11 backend not implemented")
+
+	// ErrNotImplemented is returned when the current platform has no
+	// implementation yet.
+	ErrNotImplemented = errors.New("outputs: backend not implemented")
 )
-
-func main(){
-	monitors, err := wayland.Monitors()
-	if err != nil {
-		log.Fatalln(err)
-	}
-
-	fmt.Println(monitors)
-}
