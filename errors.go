@@ -30,7 +30,12 @@
 
 package outputs
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+	"runtime"
+	"strings"
+)
 
 var (
 	// ErrNoBackend is returned when no supported display server is detected.
@@ -40,3 +45,43 @@ var (
 	// implementation yet.
 	ErrNotImplemented = errors.New("outputs: backend not implemented")
 )
+
+type UnsupportedBackendError struct {
+	Backend   Backend
+	GOOS      string
+	Supported []Backend
+}
+
+func (e *UnsupportedBackendError) Error() string {
+	if e == nil {
+		return "outputs: unsupported backend"
+	}
+	if e.GOOS == "" {
+		e.GOOS = runtime.GOOS
+	}
+	return fmt.Sprintf(
+		"outputs: backend %q is unsupported on %s (supported: %s)",
+		e.Backend,
+		e.GOOS,
+		joinBackends(e.Supported),
+	)
+}
+
+func newUnsupportedBackendError(backend Backend) error {
+	return &UnsupportedBackendError{
+		Backend:   backend,
+		GOOS:      runtime.GOOS,
+		Supported: ListBackends(),
+	}
+}
+
+func joinBackends(backends []Backend) string {
+	if len(backends) == 0 {
+		return "none"
+	}
+	parts := make([]string, 0, len(backends))
+	for _, b := range backends {
+		parts = append(parts, string(b))
+	}
+	return strings.Join(parts, ", ")
+}

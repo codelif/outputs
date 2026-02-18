@@ -30,7 +30,11 @@
 
 package outputs
 
-import "github.com/codelif/outputs/internal/core"
+import (
+	"sort"
+
+	"github.com/codelif/outputs/internal/core"
+)
 
 type Monitor = core.Monitor
 type Transform = core.Transform
@@ -46,11 +50,151 @@ const (
 	TransformFlipped270 = core.TransformFlipped270
 )
 
+// Backend selects the implementation used to query monitor information.
+//
+// BackendAuto uses platform-appropriate auto detection
+type Backend string
+
+const (
+	BackendAuto    Backend = "auto"
+	BackendWayland Backend = "wayland"
+	BackendX11     Backend = "x11"
+	BackendWindows Backend = "windows"
+	BackendDarwin  Backend = "darwin"
+)
+
+// Normalize controls optional post-processing of the backend monitor list.
+//
+// The zero value means the default normalization is applied.
+type Normalize uint32
+
+const (
+	// NormalizeNone disables all normalization.
+	NormalizeNone Normalize = 1 << iota
+
+	// NormalizeForceOnePrimary ensures exactly one monitor is marked primary.
+	NormalizeForceOnePrimary
+
+	// NormalizeStableSort applies a deterministic stable ordering.
+	NormalizeStableSort
+
+	// NormalizeInferScale infers Scale for monitors where it is missing/invalid.
+	NormalizeInferScale
+)
+
+const defaultNormalize = NormalizeForceOnePrimary | NormalizeStableSort | NormalizeInferScale
+
+type Options struct {
+	Backend   Backend
+	Normalize Normalize
+}
+
 func GetMonitors() ([]Monitor, error) {
-	monitors, err := getMonitors()
+	return GetMonitorsWith(Options{})
+}
+
+func GetMonitorsWith(opt Options) ([]Monitor, error) {
+	backend := opt.Backend
+	if backend == "" {
+		backend = BackendAuto
+	}
+
+	monitors, err := getMonitorsBackend(backend)
 	if err != nil {
 		return nil, err
 	}
-	core.NormalizeMonitors(monitors)
+
+	flags := opt.Normalize
+	if flags == 0 {
+		flags = defaultNormalize
+	}
+	normalizeMonitors(monitors, flags)
 	return monitors, nil
+}
+
+func normalizeMonitors(monitors []Monitor, flags Normalize) {
+	if len(monitors) == 0 {
+		return
+	}
+	if flags&NormalizeNone != 0 {
+		return
+	}
+
+	if flags&NormalizeInferScale != 0 {
+		inferScale(monitors)
+	}
+
+	needSort := flags&NormalizeStableSort != 0
+	needPrimary := flags&NormalizeForceOnePrimary != 0
+
+	if needSort {
+		stableSortMonitors(monitors)
+	}
+	if needPrimary {
+		forceOnePrimary(monitors)
+		if needSort {
+			stableSortMonitors(monitors)
+		}
+	}
+}
+
+func inferScale(monitors []Monitor) {
+	for i := range monitors {
+		m := &monitors[i]
+		if m.Scale > 0 {
+			continue
+		}
+		if m.Width > 0 && m.Height > 0 && m.ScaledWidth > 0 && m.ScaledHeight > 0 {
+			sx := float64(m.Width) / float64(m.ScaledWidth)
+			sy := float64(m.Height) / float64(m.ScaledHeight)
+			m.Scale = (sx + sy) / 2
+		}
+		if m.Scale <= 0 {
+			m.Scale = 1
+		}
+	}
+}
+
+func forceOnePrimary(monitors []Monitor) {
+	if len(monitors) == 0 {
+		return
+	}
+
+	primaryIdx := -1
+	for i := range monitors {
+		if monitors[i].IsPrimary {
+			primaryIdx = i
+			break
+		}
+	}
+	if primaryIdx == -1 {
+		primaryIdx = 0
+	}
+
+	for i := range monitors {
+		monitors[i].IsPrimary = i == primaryIdx
+	}
+}
+
+func stableSortMonitors(monitors []Monitor) {
+	sort.SliceStable(monitors, func(i, j int) bool {
+		a := monitors[i]
+		b := monitors[j]
+		if a.IsPrimary != b.IsPrimary {
+			return a.IsPrimary
+		}
+		if a.X != b.X {
+			return a.X < b.X
+		}
+		if a.Y != b.Y {
+			return a.Y < b.Y
+		}
+		if a.DisplayID != b.DisplayID {
+			return a.DisplayID < b.DisplayID
+		}
+		if a.Name != b.Name {
+			return a.Name < b.Name
+		}
+		return a.Description < b.Description
+	})
 }

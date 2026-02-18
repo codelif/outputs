@@ -41,7 +41,42 @@ import (
 	"github.com/codelif/outputs/internal/x11"
 )
 
-func getMonitors() ([]Monitor, error) {
+func ListBackends() []Backend {
+	return []Backend{BackendWayland, BackendX11}
+}
+
+func AvailableBackends() []Backend {
+	waylandDisplay := os.Getenv("WAYLAND_DISPLAY")
+	waylandSocket := os.Getenv("WAYLAND_SOCKET")
+	sessionType := os.Getenv("XDG_SESSION_TYPE")
+
+	hasWayland := waylandDisplay != "" || waylandSocket != "" || strings.EqualFold(sessionType, "wayland")
+	hasX11 := os.Getenv("DISPLAY") != ""
+
+	backends := make([]Backend, 0, 2)
+	if hasWayland {
+		backends = append(backends, BackendWayland)
+	}
+	if hasX11 {
+		backends = append(backends, BackendX11)
+	}
+	return backends
+}
+
+func getMonitorsBackend(backend Backend) ([]Monitor, error) {
+	switch backend {
+	case BackendAuto:
+		return getMonitorsAuto()
+	case BackendWayland:
+		return wayland.Monitors()
+	case BackendX11:
+		return x11.Monitors()
+	default:
+		return nil, newUnsupportedBackendError(backend)
+	}
+}
+
+func getMonitorsAuto() ([]Monitor, error) {
 	waylandDisplay := os.Getenv("WAYLAND_DISPLAY")
 	waylandSocket := os.Getenv("WAYLAND_SOCKET")
 	sessionType := os.Getenv("XDG_SESSION_TYPE")

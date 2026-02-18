@@ -32,6 +32,19 @@
 
 package outputs
 
-func getMonitors() ([]Monitor, error) {
-	return nil, ErrNotImplemented
+func ListBackends() []Backend {
+	return []Backend{BackendDarwin}
+}
+
+func AvailableBackends() []Backend {
+	return []Backend{BackendDarwin}
+}
+
+func getMonitorsBackend(backend Backend) ([]Monitor, error) {
+	switch backend {
+	case BackendAuto, BackendDarwin:
+		return nil, ErrNotImplemented
+	default:
+		return nil, newUnsupportedBackendError(backend)
+	}
 }
