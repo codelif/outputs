@@ -30,10 +30,27 @@
 
 package outputs
 
-import "github.com/codelif/outputs/core"
+import "github.com/codelif/outputs/internal/core"
 
 type Monitor = core.Monitor
+type Transform = core.Transform
+
+const (
+	TransformNormal     = core.TransformNormal
+	Transform90         = core.Transform90
+	Transform180        = core.Transform180
+	Transform270        = core.Transform270
+	TransformFlipped    = core.TransformFlipped
+	TransformFlipped90  = core.TransformFlipped90
+	TransformFlipped180 = core.TransformFlipped180
+	TransformFlipped270 = core.TransformFlipped270
+)
 
 func GetMonitors() ([]Monitor, error) {
-	return getMonitors()
+	monitors, err := getMonitors()
+	if err != nil {
+		return nil, err
+	}
+	core.NormalizeMonitors(monitors)
+	return monitors, nil
 }

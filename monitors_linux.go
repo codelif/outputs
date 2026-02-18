@@ -33,11 +33,12 @@
 package outputs
 
 import (
-	"fmt"
+	"errors"
 	"os"
 	"strings"
 
-	"github.com/codelif/outputs/wayland"
+	"github.com/codelif/outputs/internal/wayland"
+	"github.com/codelif/outputs/internal/x11"
 )
 
 func getMonitors() ([]Monitor, error) {
@@ -50,18 +51,22 @@ func getMonitors() ([]Monitor, error) {
 
 	// Prefer Wayland even if X11 is also present (Xwayland).
 	if hasWayland {
-		mons, err := wayland.Monitors()
-		if err == nil {
+		mons, errWayland := wayland.Monitors()
+		if errWayland == nil {
 			return mons, nil
 		}
 		if hasX11 {
-			return nil, fmt.Errorf("outputs: wayland backend failed: %w; x11 present but %w", err, ErrX11NotImplemented)
+			xmons, errX11 := x11.Monitors()
+			if errX11 == nil {
+				return xmons, nil
+			}
+			return nil, errors.Join(errWayland, errX11)
 		}
-		return nil, fmt.Errorf("outputs: wayland backend failed: %w", err)
+		return nil, errWayland
 	}
 
 	if hasX11 {
-		return nil, ErrX11NotImplemented
+		return x11.Monitors()
 	}
 
 	return nil, ErrNoBackend

@@ -36,10 +36,6 @@ var (
 	// ErrNoBackend is returned when no supported display server is detected.
 	ErrNoBackend = errors.New("outputs: no supported backend detected")
 
-	// ErrX11NotImplemented is returned when X11 is detected but the X11 backend
-	// isn't implemented yet.
-	ErrX11NotImplemented = errors.New("outputs: X11 backend not implemented")
-
 	// ErrNotImplemented is returned when the current platform has no
 	// implementation yet.
 	ErrNotImplemented = errors.New("outputs: backend not implemented")
