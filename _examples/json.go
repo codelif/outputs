@@ -54,8 +54,8 @@ type MonitorJson struct {
 	Scaled      Vec2    `json:"scaled_resolution"`
 	Refresh     int     `json:"refresh_rate"`
 	Scale       float64 `json:"scale"`
-	Transform   int     `json:"transform"`
-	IsPrimary   bool    `json:is_primary`
+	Transform   string     `json:"transform"`
+	IsPrimary   bool    `json:"is_primary"`
 }
 
 func main() {
@@ -84,7 +84,8 @@ func main() {
 			},
 
 			Refresh:   mon.Refresh,
-			Transform: mon.Transform,
+			Scale:     mon.Scale,
+			Transform: mon.Transform.String(),
 			IsPrimary: mon.IsPrimary,
 		}
 
