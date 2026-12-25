@@ -204,3 +204,15 @@ func (c *Conn) SendNewIDFront(objectId uint32, opcode uint16, iface *Interface, 
 	}
 	return id, nil
 }
+
+// send is for a request that creates no object.
+func (c *Conn) send(objectId uint32, opcode uint16, args ...any) error {
+	msg, err := PackMessage(objectId, opcode, args...)
+	if err != nil {
+		return err
+	}
+	if _, err := c.Write(msg); err != nil {
+		return fmt.Errorf("wayland: write: %w", err)
+	}
+	return nil
+}
