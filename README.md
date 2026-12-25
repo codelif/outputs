@@ -37,6 +37,31 @@ monitors, err := outputs.GetMonitorsWith(outputs.Options{
 })
 ```
 
+### Watching for changes
+
+`Watch` tells you when a monitor is plugged in, unplugged or reconfigured, so
+you don't have to call `GetMonitors` on a timer. Linux only for now (Wayland and
+X11); other platforms return `outputs.ErrNotImplemented`.
+
+```go
+changes, err := outputs.Watch(ctx)
+if err != nil {
+	log.Fatalln(err)
+}
+
+// query after Watch, so nothing slips in between
+monitors, err := outputs.GetMonitors()
+
+for range changes {
+	monitors, err = outputs.GetMonitors()
+	// ...
+}
+// closed: ctx ended or the connection was lost, call Watch again to reconnect
+```
+
+A value only means "something changed, query again". Use `WatchWith` to pick a
+backend.
+
 Useful helpers:
 
 ```go
