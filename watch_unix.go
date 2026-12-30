@@ -28,81 +28,52 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-//go:build linux
+//go:build linux || freebsd
 
 package outputs
 
 import (
+	"context"
 	"errors"
-	"os"
-	"strings"
+	"slices"
 
 	"github.com/codelif/outputs/internal/wayland"
 	"github.com/codelif/outputs/internal/x11"
 )
 
-func ListBackends() []Backend {
-	return []Backend{BackendWayland, BackendX11}
-}
-
-func AvailableBackends() []Backend {
-	waylandDisplay := os.Getenv("WAYLAND_DISPLAY")
-	waylandSocket := os.Getenv("WAYLAND_SOCKET")
-	sessionType := os.Getenv("XDG_SESSION_TYPE")
-
-	hasWayland := waylandDisplay != "" || waylandSocket != "" || strings.EqualFold(sessionType, "wayland")
-	hasX11 := os.Getenv("DISPLAY") != ""
-
-	backends := make([]Backend, 0, 2)
-	if hasWayland {
-		backends = append(backends, BackendWayland)
-	}
-	if hasX11 {
-		backends = append(backends, BackendX11)
-	}
-	return backends
-}
-
-func getMonitorsBackend(backend Backend) ([]Monitor, error) {
+func watchBackend(ctx context.Context, backend Backend) (<-chan struct{}, error) {
 	switch backend {
 	case BackendAuto:
-		return getMonitorsAuto()
+		return watchAuto(ctx)
 	case BackendWayland:
-		return wayland.Monitors()
+		return wayland.Watch(ctx)
 	case BackendX11:
-		return x11.Monitors()
+		return x11.Watch(ctx)
 	default:
 		return nil, newUnsupportedBackendError(backend)
 	}
 }
 
-func getMonitorsAuto() ([]Monitor, error) {
-	waylandDisplay := os.Getenv("WAYLAND_DISPLAY")
-	waylandSocket := os.Getenv("WAYLAND_SOCKET")
-	sessionType := os.Getenv("XDG_SESSION_TYPE")
-
-	hasWayland := waylandDisplay != "" || waylandSocket != "" || strings.EqualFold(sessionType, "wayland")
-	hasX11 := os.Getenv("DISPLAY") != ""
-
-	// Prefer Wayland even if X11 is also present (Xwayland).
-	if hasWayland {
-		mons, errWayland := wayland.Monitors()
-		if errWayland == nil {
-			return mons, nil
+// watchAuto picks a backend the way getMonitorsAuto does
+func watchAuto(ctx context.Context) (<-chan struct{}, error) {
+	available := AvailableBackends()
+	var errWayland error
+	if slices.Contains(available, BackendWayland) {
+		ch, err := wayland.Watch(ctx)
+		if err == nil {
+			return ch, nil
 		}
-		if hasX11 {
-			xmons, errX11 := x11.Monitors()
-			if errX11 == nil {
-				return xmons, nil
-			}
-			return nil, errors.Join(errWayland, errX11)
+		errWayland = err
+	}
+	if slices.Contains(available, BackendX11) {
+		ch, err := x11.Watch(ctx)
+		if err == nil {
+			return ch, nil
 		}
+		return nil, errors.Join(errWayland, err)
+	}
+	if errWayland != nil {
 		return nil, errWayland
 	}
-
-	if hasX11 {
-		return x11.Monitors()
-	}
-
 	return nil, ErrNoBackend
 }
